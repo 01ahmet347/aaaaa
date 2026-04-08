@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DevQuiz Ultimate - Career Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@300;400;600;700&display=swap');
+        
+        :root {
+            --primary: #6366f1;
+            --primary-glow: rgba(99, 102, 241, 0.4);
+            --bg: #020617;
+            --text: #f8fafc;
+        }
+
+        .matrix-mode { --primary: #22c55e; --bg: #050505; --text: #22c55e; }
+        .cyberpunk-mode { --primary: #f0abfc; --bg: #2e1065; --text: #f0abfc; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text);
+            transition: all 0.3s ease;
+        }
+
+        .code-font { font-family: 'Fira Code', monospace; }
+
+        .glass {
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--primary);
+            border-radius: 28px;
+            width: 100%;
+        }
+
+        .option-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            min-height: 60px;
+        }
+
+        .option-btn:not(:disabled):hover {
+            background-color: var(--primary-glow);
+            border-color: var(--primary);
+        }
+
+        .correct { background: #065f46 !important; border-color: #10b981 !important; color: white !important; }
+        .wrong { background: #7f1d1d !important; border-color: #ef4444 !important; color: white !important; }
+    </style>
+</head>
+<body id="body">
+
+    <div id="app" class="w-full max-w-2xl px-4">
+        <div id="start-screen" class="glass p-8 text-center">
+            <h1 class="text-4xl font-black mb-2 italic">DEV<span class="text-indigo-500">QUIZ</span> 2.0</h1>
+            <p class="text-slate-500 text-xs mb-8 code-font">Kariyer Simülasyonu (Offline)</p>
+            
+            <div class="space-y-6 mb-8 text-left">
+                <div>
+                    <label class="text-[10px] font-bold uppercase text-slate-500 mb-2 block tracking-widest">Geliştirici Adı</label>
+                    <input type="text" id="user-name" placeholder="Kodcu_Ahmet" class="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-indigo-500">
+                </div>
+                
+                <div>
+                    <label class="text-[10px] font-bold uppercase text-slate-500 mb-2 block tracking-widest">Alan Seçin</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="quiz.setCategory('frontend', this)" class="cat-btn bg-indigo-600 text-[10px] font-bold py-3 rounded-lg border border-indigo-500">FRONTEND</button>
+                        <button onclick="quiz.setCategory('backend', this)" class="cat-btn bg-slate-800 text-[10px] font-bold py-3 rounded-lg border border-white/5">BACKEND</button>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="quiz.start()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-4 rounded-2xl transition-all uppercase tracking-widest flex items-center justify-center gap-3">
+                <i data-lucide="play" class="w-5 h-5"></i> SİSTEME GİRİŞ YAP
+            </button>
+        </div>
+
+        <div id="quiz-screen" class="glass hidden overflow-hidden">
+            <div class="bg-slate-800/80 p-4 flex justify-between items-center border-b border-white/5">
+                <div id="lives-container" class="flex gap-1 text-red-500"></div>
+                <div class="flex flex-col items-end">
+                    <span id="timer" class="text-lg font-black code-font text-indigo-400">20</span>
+                </div>
+            </div>
+
+            <div class="p-6">
+                <div class="flex justify-between mb-4">
+                    <span id="question-index" class="text-[10px] text-slate-400 uppercase font-bold">1/10</span>
+                    <span id="current-score" class="text-[10px] text-yellow-400 font-bold">0 PTS</span>
+                </div>
+
+                <h2 id="question-text" class="text-lg font-bold mb-6 text-white leading-relaxed"></h2>
+                <div id="options" class="grid grid-cols-1 gap-3"></div>
+
+                <div id="doc-note" class="hidden mt-6 p-4 bg-indigo-500/10 border border-indigo-500/20 rounded-xl">
+                    <span class="text-indigo-400 text-[10px] font-bold block mb-1">TEKNİK NOT:</span>
+                    <p id="doc-text" class="text-xs text-slate-300 italic"></p>
+                </div>
+
+                <button id="next-btn" onclick="quiz.nextQuestion()" class="hidden mt-6 w-full bg-indigo-600 text-white py-4 rounded-xl font-bold uppercase tracking-widest">
+                    SIRADAKİ SORU >>
+                </button>
+            </div>
+        </div>
+
+        <div id="result-screen" class="glass p-10 text-center hidden">
+            <h2 class="text-3xl font-black mb-6 italic text-indigo-500">SİMÜLASYON TAMAMLANDI</h2>
+            <div class="bg-white/5 rounded-3xl p-6 mb-8 border border-white/5">
+                <p class="text-slate-500 text-xs uppercase mb-2">Final Skoru</p>
+                <p id="final-score" class="text-5xl font-black text-white">0</p>
+            </div>
+            <button onclick="location.reload()" class="w-full py-4 rounded-2xl bg-indigo-600 text-white font-black uppercase">TEKRAR DENE</button>
+        </div>
+    </div>
+
+    <script>
+        const QUESTIONS = {
+            frontend: [
+                { q: "HTML'de 'semantic' etiket nedir?", a: ["Görünümü değiştiren etiket", "Tarayıcıya ve yazılımcıya anlam belirten etiket", "Sadece CSS ile çalışan etiket", "JavaScript değişkenidir"], correct: 1, doc: "<main>, <article> gibi etiketler sayfa yapısını anlamlandırır." },
+                { q: "CSS'de 'z-index' ne işe yarar?", a: ["Yazı boyutunu ayarlar", "Renk geçişi yapar", "Elemanların üst üste binme sırasını belirler", "Genişlik tanımlar"], correct: 2, doc: "z-index, elemanların Z eksenindeki (derinlik) sırasını yönetir." },
+                { q: "React'te 'useState' ne için kullanılır?", a: ["Veritabanı bağlantısı için", "Bileşen durumu (state) yönetimi için", "Sayfa yönlendirmesi için", "CSS animasyonu için"], correct: 1, doc: "useState, fonksiyonel bileşenlerde dinamik veri saklamayı sağlar." },
+                { q: "JavaScript'te '===' ile '==' arasındaki fark nedir?", a: ["Hiçbir fark yoktur", "Biri sadece değeri, diğeri tipi de kontrol eder", "Biri toplama yapar", "Biri döngü başlatır"], correct: 1, doc: "=== operatörü hem değer hem de veri tipi kontrolü yapar (Strict Equality)." },
+                { q: "Flexbox'ta elemanları dikeyde ortalamak için hangisi kullanılır?", a: ["justify-content: center", "display: block", "align-items: center", "margin: auto"], correct: 2, doc: "align-items, cross-axis (genelde dikey) boyunca hizalama yapar." },
+                { q: "Hangi CSS birimi ekran genişliğine göre değişir?", a: ["px", "em", "vw", "rem"], correct: 2, doc: "vw (viewport width), ekran genişliğinin %1'ini temsil eder." },
+                { q: "JavaScript'te bir dizinin sonuna eleman eklemek için hangisi kullanılır?", a: ["push()", "pop()", "shift()", "add()"], correct: 0, doc: "push() metodu dizinin sonuna bir veya daha fazla eleman ekler." },
+                { q: "DOM'un açılımı nedir?", a: ["Data Object Model", "Document Object Model", "Design Oriented Mode", "Digital Output Module"], correct: 1, doc: "DOM, HTML belgeleri için bir programlama arayüzüdür." },
+                { q: "SASS/SCSS nedir?", a: ["Bir JS kütüphanesidir", "CSS ön işlemcisidir", "Veritabanı türüdür", "Tasarım programıdır"], correct: 1, doc: "SASS, CSS yazmayı daha düzenli ve güçlü kılan bir ön işlemcidir." },
+                { q: "Hangi HTML etiketi JavaScript dosyasını bağlamak için kullanılır?", a: ["<link>", "<style>", "<script>", "<js>"], correct: 2, doc: "Dış JavaScript dosyaları <script src='...'> ile dahil edilir." }
+            ],
+            backend: [
+                { q: "Node.js nedir?", a: ["Bir veritabanıdır", "JavaScript çalışma ortamıdır (Runtime)", "CSS kütüphanesidir", "Tarayıcı eklentisidir"], correct: 1, doc: "Node.js, JS'in sunucu tarafında çalışmasını sağlayan bir ortamdır." },
+                { q: "SQL'de veriyi güncellemek için hangi komut kullanılır?", a: ["INSERT", "UPDATE", "DELETE", "SELECT"], correct: 1, doc: "UPDATE komutu mevcut kayıtları değiştirmek için kullanılır." },
+                { q: "REST API'de veri silmek için hangi HTTP metodu kullanılır?", a: ["GET", "POST", "PUT", "DELETE"], correct: 3, doc: "DELETE metodu belirtilen kaynağı silmek için kullanılır." },
+                { q: "JSON'un açılımı nedir?", a: ["JavaScript Object Notation", "Java System Online", "Joint Software Node", "Just Script Object"], correct: 0, doc: "JSON, hafif bir veri değişim formatıdır." },
+                { q: "Hangisi bir NoSQL veritabanıdır?", a: ["MySQL", "PostgreSQL", "MongoDB", "SQLite"], correct: 2, doc: "MongoDB, doküman tabanlı (NoSQL) popüler bir veritabanıdır." },
+                { q: "HTTP 404 hatası ne anlama gelir?", a: ["Sunucu Hatası", "Yetkisiz Giriş", "Sayfa Bulunamadı", "Başarılı İşlem"], correct: 2, doc: "404 Not Found, istenen kaynağın sunucuda bulunamadığını belirtir." },
+                { q: "Python'da liste oluşturmak için hangi parantez kullanılır?", a: ["{}", "()", "[]", "<>"], correct: 2, doc: "Python listeleri köşeli parantez [] ile tanımlanır." },
+                { q: "Git nedir?", a: ["İşletim sistemi", "Kod düzenleyici", "Versiyon kontrol sistemi", "Bulut depolama"], correct: 2, doc: "Git, projelerdeki değişiklikleri takip eden bir versiyon sistemidir." },
+                { q: "API nedir?", a: ["Arayüz Tasarımı", "Uygulama Programlama Arayüzü", "İnternet Protokolü", "Veri şifreleme"], correct: 1, doc: "API, iki yazılımın birbiriyle iletişim kurmasını sağlar." },
+                { q: "Middleware nedir?", a: ["Donanım parçası", "İstek ve cevap arasındaki ara yazılım", "CSS çerçevesi", "En hızlı veritabanı"], correct: 1, doc: "Middleware, sunucu isteklerini işleyen ara katman fonksiyonlarıdır." }
+            ]
+        };
+
+        const quiz = {
+            category: 'frontend',
+            currentIndex: 0,
+            score: 0,
+            lives: 3,
+            timeLeft: 20,
+            timer: null,
+
+            setCategory(cat, btn) {
+                this.category = cat;
+                document.querySelectorAll('.cat-btn').forEach(b => {
+                    b.classList.replace('bg-indigo-600', 'bg-slate-800');
+                    b.classList.replace('border-indigo-500', 'border-white/5');
+                });
+                btn.classList.replace('bg-slate-800', 'bg-indigo-600');
+                btn.classList.replace('border-white/5', 'border-indigo-500');
+            },
+
+            start() {
+                document.getElementById('start-screen').classList.add('hidden');
+                document.getElementById('quiz-screen').classList.remove('hidden');
+                this.loadQuestion();
+            },
+
+            loadQuestion() {
+                clearInterval(this.timer);
+                this.timeLeft = 20;
+                this.updateUI('timer', this.timeLeft);
+                this.updateLives();
+                
+                const qData = QUESTIONS[this.category][this.currentIndex];
+                this.updateUI('question-text', qData.q);
+                this.updateUI('question-index', `${this.currentIndex + 1}/10`);
+                
+                const optsDiv = document.getElementById('options');
+                optsDiv.innerHTML = '';
+                qData.a.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn w-full text-left px-5 py-4 rounded-xl border border-white/5 text-sm font-medium text-slate-300';
+                    btn.innerText = `${idx + 1}. ${opt}`;
+                    btn.onclick = () => this.checkAnswer(idx, btn);
+                    optsDiv.appendChild(btn);
+                });
+
+                document.getElementById('next-btn').classList.add('hidden');
+                document.getElementById('doc-note').classList.add('hidden');
+                this.startTimer();
+            },
+
+            startTimer() {
+                this.timer = setInterval(() => {
+                    this.timeLeft--;
+                    this.updateUI('timer', this.timeLeft);
+                    if(this.timeLeft <= 0) this.checkAnswer(-1);
+                }, 1000);
+            },
+
+            checkAnswer(idx, btn) {
+                clearInterval(this.timer);
+                const qData = QUESTIONS[this.category][this.currentIndex];
+                const allBtns = document.querySelectorAll('.option-btn');
+                
+                if(idx === qData.correct) {
+                    btn.classList.add('correct');
+                    this.score += 100 + (this.timeLeft * 5);
+                    confetti({ particleCount: 30, spread: 50 });
+                } else {
+                    if(btn) btn.classList.add('wrong');
+                    allBtns[qData.correct].classList.add('correct');
+                    this.lives--;
+                }
+
+                this.updateUI('current-score', this.score + " PTS");
+                this.updateUI('doc-text', qData.doc);
+                document.getElementById('doc-note').classList.remove('hidden');
+                document.getElementById('next-btn').classList.remove('hidden');
+                
+                if(this.lives <= 0) {
+                    document.getElementById('next-btn').innerText = "SONUÇLARI GÖR";
+                }
+            },
+
+            nextQuestion() {
+                if(this.lives <= 0 || this.currentIndex >= 9) {
+                    this.finish();
+                    return;
+                }
+                this.currentIndex++;
+                this.loadQuestion();
+            },
+
+            updateLives() {
+                const container = document.getElementById('lives-container');
+                container.innerHTML = '';
+                for(let i=0; i<3; i++) {
+                    container.innerHTML += `<i data-lucide="heart" class="w-5 h-5 fill-current ${i < this.lives ? 'text-red-500' : 'text-slate-700'}"></i>`;
+                }
+                lucide.createIcons();
+            },
+
+            updateUI(id, val) {
+                document.getElementById(id).innerText = val;
+            },
+
+            finish() {
+                document.getElementById('quiz-screen').classList.add('hidden');
+                document.getElementById('result-screen').classList.remove('hidden');
+                this.updateUI('final-score', this.score);
+                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+            }
+        };
+
+        window.onload = () => lucide.createIcons();
+    </script>
+</body>
+</html>
